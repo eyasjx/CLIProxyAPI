@@ -1,6 +1,8 @@
 name: sync-upstream-release
 
 on:
+  schedule:
+    - cron: '43 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -14,11 +16,10 @@ env:
   UPSTREAM_REPOSITORY: router-for-me/CLIProxyAPI
   UPSTREAM_BRANCH: main
   CUSTOM_BRANCH: custom
-  # The fork currently starts from the upstream v7.2.146 release line. Older
-  # upstream tags are intentionally not rebuilt during the first sync run.
-  BASELINE_UPSTREAM_TAG: v7.2.146
-  # One-time catch-up target. Remove after its image and fork tag are published.
-  CATCH_UP_TAG: v8.1.6
+  # The catch-up build supersedes older tags; do not backfill them.
+  BASELINE_UPSTREAM_TAG: v8.1.6
+  # Leave v8.1.7 for a manual verification. Scheduled publishing resumes once it is tagged.
+  REQUIRED_MANUAL_TAG: v8.1.7
 
 jobs:
   sync:
@@ -77,14 +78,14 @@ jobs:
             exit 1
           fi
 
-          if printf '%s\n' "${fork_tags[@]}" | grep -Fqx "${CATCH_UP_TAG}"; then
-            echo "Catch-up tag ${CATCH_UP_TAG} already exists in the fork."
-            exit 1
+          if [[ "${GITHUB_EVENT_NAME}" == 'schedule' ]] &&
+             ! printf '%s\n' "${fork_tags[@]}" | grep -Fqx "${REQUIRED_MANUAL_TAG}"; then
+            echo "Waiting for the manual ${REQUIRED_MANUAL_TAG} publish before scheduled publishing."
+            pending_tag=''
           fi
-          pending_tag="${CATCH_UP_TAG}"
 
           if [[ -z "${pending_tag}" ]]; then
-            echo 'No new upstream release tag.'
+            echo 'No upstream tag to build in this run.'
             echo 'should_build=false' >> "${GITHUB_OUTPUT}"
             echo 'version=' >> "${GITHUB_OUTPUT}"
             echo 'commit=' >> "${GITHUB_OUTPUT}"
