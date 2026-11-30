@@ -1,8 +1,6 @@
 name: sync-upstream-release
 
 on:
-  schedule:
-    - cron: '37 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,6 +17,8 @@ env:
   # The fork currently starts from the upstream v7.2.146 release line. Older
   # upstream tags are intentionally not rebuilt during the first sync run.
   BASELINE_UPSTREAM_TAG: v7.2.146
+  # One-time catch-up target. Remove after its image and fork tag are published.
+  CATCH_UP_TAG: v8.1.6
 
 jobs:
   sync:
@@ -44,7 +44,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git remote add upstream "https://github.com/${UPSTREAM_REPOSITORY}.git"
-          git fetch --prune upstream \
+          git fetch --no-tags --prune upstream \
             "+refs/heads/${UPSTREAM_BRANCH}:refs/remotes/upstream/${UPSTREAM_BRANCH}" \
             '+refs/tags/v*:refs/remotes/upstream/tags/v*'
           git fetch origin "+refs/heads/main:refs/remotes/origin/main"
@@ -76,6 +76,12 @@ jobs:
             echo "Baseline tag ${BASELINE_UPSTREAM_TAG} was not found upstream."
             exit 1
           fi
+
+          if printf '%s\n' "${fork_tags[@]}" | grep -Fqx "${CATCH_UP_TAG}"; then
+            echo "Catch-up tag ${CATCH_UP_TAG} already exists in the fork."
+            exit 1
+          fi
+          pending_tag="${CATCH_UP_TAG}"
 
           if [[ -z "${pending_tag}" ]]; then
             echo 'No new upstream release tag.'
