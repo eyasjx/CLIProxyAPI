@@ -600,7 +600,7 @@ func convertOpenAIRequestToAntigravityChat(modelName string, inputRawJSON []byte
 		summaryCfg = thinking.SummaryConfig{Mode: thinking.SummaryDisabled}
 	}
 	out := thinking.ApplySummaryConfig(outDoc.Bytes(), "antigravity", summaryCfg)
-	if strings.Contains(strings.ToLower(modelName), "claude") {
+	if util.IsClaudeModel(modelName) {
 		out = gemini.SanitizeAntigravityClaudeGeminiRequestSignatures(modelName, out)
 	}
 	finalDoc := ojson.NewDoc(out)
